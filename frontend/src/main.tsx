@@ -14,7 +14,7 @@ if (!window.location.pathname.startsWith("/portal")) window.history.replaceState
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <BrowserRouter basename="/portal">
+    <BrowserRouter basename="/portal" future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
       <AppProviders>
         <App />
       </AppProviders>
