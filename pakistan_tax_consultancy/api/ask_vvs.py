@@ -164,8 +164,21 @@ def _session(name: str | None, mode: str = "Ask"):
 	if name and frappe.db.exists("Flow Session", name):
 		doc = _load(name)
 		if doc.agent == agent:
+			_refresh_model(doc)
 			return doc
 	return new_session(agent, approval_mode="Ask" if _has_approval_modes() else None)
+
+
+def _refresh_model(doc) -> None:
+	"""The flow server copies the provider key into a session only when it is created, so a chat started before the
+	key was added (or changed) keeps failing with "No api_key credential". Re-send the model's current credentials."""
+	model = doc.model or frappe.db.get_value("Flow Agent", doc.agent, "model")
+	if not model:
+		return
+	try:
+		doc._send_model(model)
+	except Exception:
+		frappe.log_error(title="Ask VVS: could not refresh the chat's model credentials")
 
 
 def _has_approval_modes() -> bool:
