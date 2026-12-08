@@ -15,7 +15,7 @@
 #      YES=1 bash update-production.sh           # no question (e.g. inside tmux/screen — recommended: it takes a while)
 #
 #  Options: SITE, BENCH_NAME, BACKUP_FILES=0 (database-only backups), ENABLE_MCP=1 (switch on the MCP server for SITE),
-#  APP_BRANCH (default main). Pinned refs can be overridden: REF_frappe=…, REF_erpnext=… A log goes to ~/update-vvsdigital-*.log.
+#  APP_BRANCH (default main), RESUME=<rollback folder of a failed run>. Pinned refs can be overridden: REF_frappe=…, REF_erpnext=… A log goes to ~/update-vvsdigital-*.log.
 #  On failure the sites stay in maintenance mode and the script prints how to roll back.
 # =====================================================================================================================
 set -Eeuo pipefail
@@ -30,13 +30,14 @@ APP_BRANCH="${APP_BRANCH:-main}"
 BACKUP_FILES="${BACKUP_FILES:-1}"
 ENABLE_MCP="${ENABLE_MCP:-0}"
 YES="${YES:-0}"
+RESUME="${RESUME:-}"   # an earlier run's rollback folder: continue a failed run (skips backups, maintenance, Ask ALYF removal)
 NODE_VERSION="${NODE_VERSION:-24}"
 
-# app | repository | commit — exactly what the development bench runs (frappe v16.63.2, erpnext v16.62.0+, hrms v16.60.2 …).
+# app | repository | commit — the public release commits the development bench runs (frappe v16.63.2, erpnext v16.62.0, hrms v16.60.2 …).
 # Only apps already on the server's bench are updated; nothing new is installed.
 PINNED=(
 	"frappe|https://github.com/frappe/frappe|${REF_frappe:-691443faab06a0f8743487fc80386f1755eb7cad}"
-	"erpnext|https://github.com/frappe/erpnext|${REF_erpnext:-ec8e5660ac51d78314387bfdb2a0d4fb30f78507}"
+	"erpnext|https://github.com/frappe/erpnext|${REF_erpnext:-76df2a3f07707d8741862b28f2dfa18078763580}"
 	"hrms|https://github.com/frappe/hrms|${REF_hrms:-81ab63c79fcbc8e0129dd24b9d25c75d9302bafd}"
 	"payments|https://github.com/frappe/payments|${REF_payments:-b51f7a9887e1182d114598f0b8ab3ff06150ca0e}"
 	"helpdesk|https://github.com/frappe/helpdesk|${REF_helpdesk:-0503116a499ed38fcf290c3f270753f1fdd0c6ad}"
@@ -48,7 +49,7 @@ KNOWN_APPS=" frappe erpnext hrms payments helpdesk crm whatsapp insights pakista
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
 LOG="${HOME_DIR}/update-vvsdigital-${STAMP}.log"
-ROLLBACK="${HOME_DIR}/vvsdigital-update-rollback-${STAMP}"
+ROLLBACK="${RESUME:-${HOME_DIR}/vvsdigital-update-rollback-${STAMP}}"
 
 exec > >(tee -a "$LOG") 2>&1
 STEP=0
@@ -81,6 +82,7 @@ if [ -s "$NVM_DIR/nvm.sh" ]; then set +u; . "$NVM_DIR/nvm.sh"; nvm use "$NODE_VE
 [ -d "$BENCH_DIR/apps/frappe" ] || die "No bench at ${BENCH_DIR}."
 cd "$BENCH_DIR"
 [ -d "sites/${SITE}" ] || die "Site ${SITE} is not on this bench."
+if [ -n "$RESUME" ]; then [ -f "$RESUME/commits.txt" ] || die "RESUME=${RESUME} is not a rollback folder of an earlier run."; fi
 
 mapfile -t SITES < <(find sites -mindepth 2 -maxdepth 2 -name site_config.json -printf '%h\n' | xargs -n1 basename | sort)
 apps_of() { { bench --site "$1" list-apps 2>/dev/null || true; } | awk '{print $1}'; }
@@ -114,6 +116,10 @@ if [ "$YES" != "1" ]; then
 	[ "$answer" = "UPGRADE" ] || { echo "   Nothing changed."; exit 0; }
 fi
 
+if [ -n "$RESUME" ]; then
+	step "Resuming the run of ${RESUME}: backups, maintenance mode and Ask ALYF removal were done then"
+	STEP=4
+else
 # ------------------------------------------------------------------------------------------------ 2. rollback info + backups
 step "Rollback information and backups"
 mkdir -p "$ROLLBACK/apps"
@@ -157,6 +163,8 @@ for a in ask_alyf flow; do
 		info "$a removed from the bench (kept in ${ROLLBACK}/apps/$a)"
 	fi
 done
+
+fi  # RESUME
 
 # ------------------------------------------------------------------------------------------------ 5. code
 step "Update the code"
