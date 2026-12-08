@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "rule_title",
   "tax_year",
   "tax_regime",
@@ -21,9 +22,15 @@
   "validation_status",
   "validated_by",
   "validated_on",
-  "legal_reference"
+  "legal_reference",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "rule_title",
    "fieldtype": "Data",
@@ -132,10 +139,16 @@
    "fieldname": "legal_reference",
    "fieldtype": "Small Text",
    "label": "Legal Reference"
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-16 10:00:00.000000",
+ "modified": "2026-12-08 04:57:47.371454",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Tax Slab Setting",

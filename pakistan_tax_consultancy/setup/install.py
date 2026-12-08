@@ -34,12 +34,12 @@ def after_migrate():
 		print(frappe.get_traceback())
 		frappe.log_error(title="pakistan_tax_consultancy CRM setup")
 	try:
-		from pakistan_tax_consultancy.setup.ask_vvs_branding import apply as brand_ask_vvs
+		from pakistan_tax_consultancy.setup.ask_vvs import apply as setup_ask_vvs
 
-		brand_ask_vvs()
+		setup_ask_vvs()
 	except Exception:
 		print(frappe.get_traceback())
-		frappe.log_error(title="pakistan_tax_consultancy Ask VVS branding")
+		frappe.log_error(title="pakistan_tax_consultancy Ask VVS (Flow) setup")
 	try:
 		from pakistan_tax_consultancy.setup.guide_book import apply as add_guide_book
 

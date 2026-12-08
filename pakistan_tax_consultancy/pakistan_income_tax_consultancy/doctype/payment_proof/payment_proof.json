@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "tax_engagement",
   "tax_client",
   "client_name",
@@ -21,9 +22,15 @@
   "verified_by",
   "verified_on",
   "sales_invoice",
-  "payment_entry"
+  "payment_entry",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "tax_engagement",
    "fieldtype": "Link",
@@ -133,10 +140,16 @@
    "label": "Payment Entry",
    "options": "Payment Entry",
    "read_only": 1
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-16 22:00:00.000000",
+ "modified": "2026-12-08 04:57:47.368871",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Payment Proof",

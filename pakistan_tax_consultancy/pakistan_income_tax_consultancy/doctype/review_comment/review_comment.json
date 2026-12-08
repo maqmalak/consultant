@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "tax_return",
   "tax_client",
   "stage",
@@ -14,9 +15,15 @@
   "visible_to_client",
   "resolved",
   "sb2",
-  "comment"
+  "comment",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "tax_return",
    "fieldtype": "Link",
@@ -80,10 +87,16 @@
    "fieldtype": "Text",
    "label": "Comment",
    "reqd": 1
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-16 22:00:00.000000",
+ "modified": "2026-12-08 04:57:47.369252",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Review Comment",

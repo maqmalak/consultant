@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "code",
   "active",
   "discount_type",
@@ -14,9 +15,15 @@
   "valid_to",
   "max_uses",
   "used_count",
-  "service"
+  "service",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "code",
    "fieldtype": "Data",
@@ -80,10 +87,16 @@
    "fieldtype": "Link",
    "label": "Service",
    "options": "Service"
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-16 22:00:00.000000",
+ "modified": "2026-12-08 04:57:47.369056",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Promo Code",

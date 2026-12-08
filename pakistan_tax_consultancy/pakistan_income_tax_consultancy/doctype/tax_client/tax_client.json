@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "tab_client",
   "client_name",
   "client_code",
   "client_type",
@@ -20,18 +21,6 @@
   "ntn",
   "ntn_normalized",
   "strn",
-  "sb_contact",
-  "email",
-  "email_normalized",
-  "mobile",
-  "mobile_e164",
-  "preferred_contact_method",
-  "whatsapp_opt_in",
-  "whatsapp_opt_in_on",
-  "cb3",
-  "city",
-  "province",
-  "residential_address",
   "sb_business",
   "business_name",
   "cb4",
@@ -51,14 +40,35 @@
   "consent_terms_version",
   "cb7",
   "consent_timestamp",
+  "sb_notes",
+  "internal_notes",
+  "tab_contact",
+  "sb_contact",
+  "email",
+  "email_normalized",
+  "mobile",
+  "mobile_e164",
+  "preferred_contact_method",
+  "whatsapp_opt_in",
+  "whatsapp_opt_in_on",
+  "cb3",
+  "city",
+  "province",
+  "residential_address",
+  "sb_portal_access",
   "mobile_verified",
   "email_verified",
+  "cb_portal_access",
   "preferred_language",
   "invited_on",
-  "sb_notes",
-  "internal_notes"
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "tab_client",
+   "fieldtype": "Tab Break",
+   "label": "Client"
+  },
   {
    "fieldname": "client_name",
    "fieldtype": "Data",
@@ -166,79 +176,6 @@
    "label": "STRN"
   },
   {
-   "fieldname": "sb_contact",
-   "fieldtype": "Section Break",
-   "label": "Contact"
-  },
-  {
-   "fieldname": "email",
-   "fieldtype": "Data",
-   "in_global_search": 1,
-   "label": "Email",
-   "options": "Email"
-  },
-  {
-   "fieldname": "email_normalized",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "Email Normalized",
-   "read_only": 1,
-   "search_index": 1
-  },
-  {
-   "fieldname": "mobile",
-   "fieldtype": "Data",
-   "label": "Mobile (+92 3XX XXXXXXX)"
-  },
-  {
-   "fieldname": "mobile_e164",
-   "fieldtype": "Data",
-   "hidden": 1,
-   "label": "Mobile E164",
-   "read_only": 1,
-   "search_index": 1
-  },
-  {
-   "default": "Email",
-   "fieldname": "preferred_contact_method",
-   "fieldtype": "Select",
-   "label": "Preferred Contact Method",
-   "options": "Email\nPhone Call\nWhatsApp\nSMS"
-  },
-  {
-   "fieldname": "whatsapp_opt_in",
-   "fieldtype": "Check",
-   "label": "WhatsApp updates (opted in)"
-  },
-  {
-   "fieldname": "whatsapp_opt_in_on",
-   "fieldtype": "Datetime",
-   "label": "WhatsApp Opt-in On",
-   "read_only": 1
-  },
-  {
-   "fieldname": "cb3",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "city",
-   "fieldtype": "Data",
-   "in_standard_filter": 1,
-   "label": "City"
-  },
-  {
-   "fieldname": "province",
-   "fieldtype": "Select",
-   "in_standard_filter": 1,
-   "label": "Province",
-   "options": "\nPunjab\nSindh\nKhyber Pakhtunkhwa\nBalochistan\nIslamabad Capital Territory\nGilgit-Baltistan\nAzad Jammu and Kashmir"
-  },
-  {
-   "fieldname": "residential_address",
-   "fieldtype": "Small Text",
-   "label": "Residential Address"
-  },
-  {
    "depends_on": "eval:doc.client_type!='Individual'",
    "fieldname": "sb_business",
    "fieldtype": "Section Break",
@@ -343,6 +280,101 @@
    "read_only": 1
   },
   {
+   "collapsible": 1,
+   "fieldname": "sb_notes",
+   "fieldtype": "Section Break",
+   "label": "Internal Notes"
+  },
+  {
+   "fieldname": "internal_notes",
+   "fieldtype": "Text",
+   "label": "Internal Notes",
+   "permlevel": 2
+  },
+  {
+   "fieldname": "tab_contact",
+   "fieldtype": "Tab Break",
+   "label": "Contact"
+  },
+  {
+   "fieldname": "sb_contact",
+   "fieldtype": "Section Break",
+   "label": "Contact"
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "in_global_search": 1,
+   "label": "Email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "email_normalized",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Email Normalized",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "mobile",
+   "fieldtype": "Data",
+   "label": "Mobile (+92 3XX XXXXXXX)"
+  },
+  {
+   "fieldname": "mobile_e164",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Mobile E164",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "default": "Email",
+   "fieldname": "preferred_contact_method",
+   "fieldtype": "Select",
+   "label": "Preferred Contact Method",
+   "options": "Email\nPhone Call\nWhatsApp\nSMS"
+  },
+  {
+   "fieldname": "whatsapp_opt_in",
+   "fieldtype": "Check",
+   "label": "WhatsApp updates (opted in)"
+  },
+  {
+   "fieldname": "whatsapp_opt_in_on",
+   "fieldtype": "Datetime",
+   "label": "WhatsApp Opt-in On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "City"
+  },
+  {
+   "fieldname": "province",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Province",
+   "options": "\nPunjab\nSindh\nKhyber Pakhtunkhwa\nBalochistan\nIslamabad Capital Territory\nGilgit-Baltistan\nAzad Jammu and Kashmir"
+  },
+  {
+   "fieldname": "residential_address",
+   "fieldtype": "Small Text",
+   "label": "Residential Address"
+  },
+  {
+   "fieldname": "sb_portal_access",
+   "fieldtype": "Section Break",
+   "label": "Verification & Portal"
+  },
+  {
    "fieldname": "mobile_verified",
    "fieldtype": "Check",
    "label": "Mobile Verified",
@@ -353,6 +385,10 @@
    "fieldtype": "Check",
    "label": "Email Verified",
    "read_only": 1
+  },
+  {
+   "fieldname": "cb_portal_access",
+   "fieldtype": "Column Break"
   },
   {
    "default": "en",
@@ -368,20 +404,14 @@
    "read_only": 1
   },
   {
-   "collapsible": 1,
-   "fieldname": "sb_notes",
-   "fieldtype": "Section Break",
-   "label": "Internal Notes"
-  },
-  {
-   "fieldname": "internal_notes",
-   "fieldtype": "Text",
-   "label": "Internal Notes",
-   "permlevel": 2
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-11-03 21:38:17.345909",
+ "modified": "2026-12-08 04:57:21.468911",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Tax Client",

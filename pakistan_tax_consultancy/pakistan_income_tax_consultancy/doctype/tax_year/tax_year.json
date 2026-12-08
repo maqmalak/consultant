@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "tax_year_name",
   "is_active",
   "cb1",
@@ -12,9 +13,15 @@
   "end_date",
   "return_due_date",
   "sb_notes",
-  "notes"
+  "notes",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "description": "Named by the year it ends, e.g. 2026 = 1 Jul 2025 – 30 Jun 2026",
    "fieldname": "tax_year_name",
@@ -64,10 +71,16 @@
    "fieldname": "notes",
    "fieldtype": "Small Text",
    "label": "Notes"
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-16 10:00:00.000000",
+ "modified": "2026-12-08 04:57:47.371546",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Tax Year",

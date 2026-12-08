@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "tax_return",
   "tax_client",
   "client_name",
@@ -41,9 +42,15 @@
   "sb_verify",
   "reviewer_verified",
   "verified_by",
-  "verified_on"
+  "verified_on",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "tax_return",
    "fieldtype": "Link",
@@ -273,10 +280,16 @@
    "fieldtype": "Datetime",
    "label": "Verified On",
    "read_only": 1
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-16 10:00:00.000000",
+ "modified": "2026-12-08 04:57:47.370389",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Tax Calculation",

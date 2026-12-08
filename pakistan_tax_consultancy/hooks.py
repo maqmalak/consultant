@@ -6,6 +6,27 @@ app_email = "maqmalak@gmail.com"
 app_license = "mit"
 required_apps = ["erpnext", "crm", "whatsapp"]
 
+# Desk apps screen (/desk) tiles, each limited to the firm's team (apps_screen.py)
+_LOGO = "/assets/pakistan_tax_consultancy/images/"
+add_to_apps_screen = [
+	{"name": "pakistan_tax_consultancy", "title": "Pakistan Income Tax Consultancy", "logo": _LOGO + "vvs-mark.svg",
+		"route": "/desk/pakistan-income-tax-consultancy", "has_permission": "pakistan_tax_consultancy.apps_screen.is_staff"},
+	{"name": "pakistan_tax_consultancy", "title": "VVS Portal", "logo": _LOGO + "vvs-mark.svg",
+		"route": "/portal/staff", "has_permission": "pakistan_tax_consultancy.apps_screen.is_staff"},
+	{"name": "pakistan_tax_consultancy", "title": "Ask VVS", "logo": _LOGO + "ask-vvs.svg",
+		"route": "/portal/staff?ask=1", "has_permission": "pakistan_tax_consultancy.apps_screen.can_ask_vvs"},
+	{"name": "pakistan_tax_consultancy", "title": "Guide Book", "logo": _LOGO + "guide-book.svg",
+		"route": "/portal/staff/help", "has_permission": "pakistan_tax_consultancy.apps_screen.is_staff"},
+]
+
+# Ask VVS runs on Frappe's built-in Flow (v16.6x). Flow itself limits who may chat (Flow User role, per-agent roles), so
+# clients never reach it; these tools are synced as `pakistan_tax_consultancy/<name>` Flow Tools on every migrate.
+flow_tools = [
+	"pakistan_tax_consultancy.services.ask_vvs_tools.summarize",
+	"pakistan_tax_consultancy.services.ask_vvs_tools.show_chart",
+	"pakistan_tax_consultancy.services.ask_vvs_tools.current_user",
+]
+
 # Fixtures: structure only. Content (services, packages, document types, tax years, slabs, FAQs) is seeded once by
 # setup/content.py and then owned by the admin, so a migrate never overwrites their edits.
 fixtures = [

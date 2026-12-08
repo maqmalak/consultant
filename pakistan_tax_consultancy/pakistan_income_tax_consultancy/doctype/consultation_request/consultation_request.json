@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "full_name",
   "mobile",
   "email",
@@ -22,9 +23,15 @@
   "assigned_to",
   "cb3",
   "lead",
-  "source"
+  "source",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "full_name",
    "fieldtype": "Data",
@@ -84,7 +91,7 @@
    "fieldname": "preferred_slot",
    "fieldtype": "Select",
    "label": "Preferred Slot",
-   "options": "\nMorning (9\u201312)\nAfternoon (12\u20133)\nEvening (3\u20136)"
+   "options": "\nMorning (9–12)\nAfternoon (12–3)\nEvening (3–6)"
   },
   {
    "fieldname": "sb2",
@@ -132,10 +139,16 @@
    "fieldtype": "Data",
    "label": "Source",
    "read_only": 1
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-17 03:00:00.000000",
+ "modified": "2026-12-08 04:57:47.367790",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Consultation Request",

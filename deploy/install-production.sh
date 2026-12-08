@@ -2,7 +2,7 @@
 # =====================================================================================================================
 #  VVS Digital (Pakistan Tax Consultancy) — production install on Ubuntu 24.04 LTS
 #
-#  Frappe v16.34.0 · ERPNext v16.35.0 · Frappe CRM · WhatsApp · Ask ALYF ("Ask VVS") · pakistan_tax_consultancy
+#  Frappe v16.63.2 (with built-in Flow → "Ask VVS") · ERPNext v16.62.0 · Frappe CRM · WhatsApp · pakistan_tax_consultancy
 #  The versions are the ones the data was made with, so a restored database matches the code.
 #
 #  Run as the Linux user that will own the bench (it must have sudo), NOT as root:
@@ -36,14 +36,12 @@ SSL="${SSL:-1}"                                      # 1 = Let's Encrypt certifi
 LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-}"           # needed with SSL=1: certificate expiry notices go here
 
 FRAPPE_REPO="${FRAPPE_REPO:-https://github.com/frappe/frappe}"
-FRAPPE_BRANCH="${FRAPPE_BRANCH:-v16.34.0}"
-ERPNEXT_BRANCH="${ERPNEXT_BRANCH:-v16.35.0}"
+FRAPPE_BRANCH="${FRAPPE_BRANCH:-v16.63.2}"
+ERPNEXT_BRANCH="${ERPNEXT_BRANCH:-v16.62.0}"
 CRM_REPO="${CRM_REPO:-https://github.com/frappe/crm}"
 CRM_REF="${CRM_REF:-0adc6715d79b7647d1bcecf41f5d2cf928253b4b}"            # branch main
 WHATSAPP_REPO="${WHATSAPP_REPO:-https://github.com/frappe/whatsapp}"
 WHATSAPP_REF="${WHATSAPP_REF:-dacd69d6da0c758593bfc5f3dc7007b3fdd246d1}"  # branch main
-ASK_ALYF_REPO="${ASK_ALYF_REPO:-https://github.com/alyf-de/ask_alyf}"
-ASK_ALYF_REF="${ASK_ALYF_REF:-ddcd1f54998e23086ed8b48a63f89a57dce26aa5}"  # branch version-16; the local patch is made against it
 APP_REPO="${APP_REPO:-https://github.com/maqmalak/consultant.git}"        # pakistan_tax_consultancy
 APP_BRANCH="${APP_BRANCH:-main}"
 RESTORE_DIR="${RESTORE_DIR:-}"               # a folder made by export-data.sh: restore its data into the new site
@@ -58,7 +56,7 @@ APT_UPGRADE="${APT_UPGRADE:-1}"              # 0 = skip `apt upgrade` (a server 
 
 SECRETS="${HOME_DIR}/.frappe-install-secrets"
 LOG="${HOME_DIR}/install-vvsdigital-$(date +%Y%m%d-%H%M%S).log"
-APPS=(erpnext crm whatsapp ask_alyf pakistan_tax_consultancy)   # install order: required apps first
+APPS=(erpnext crm whatsapp pakistan_tax_consultancy)   # install order: required apps first
 
 # ------------------------------------------------------------------------------------------------ helpers
 exec > >(tee -a "$LOG") 2>&1
@@ -126,7 +124,6 @@ if [ -n "$RESTORE_DIR" ]; then
 	ls "$RESTORE_DIR"/*-database.sql* >/dev/null 2>&1 || die "No *-database.sql.gz in ${RESTORE_DIR}."
 	info "restore from ${RESTORE_DIR}: $(ls "$RESTORE_DIR" | tr '\n' ' ')"
 fi
-[ -f "${SCRIPT_DIR}/patches/ask_alyf-local.patch" ] || die "patches/ask_alyf-local.patch is missing next to this script."
 GIT_TERMINAL_PROMPT=0 git ls-remote "$APP_REPO" HEAD >/dev/null 2>&1 ||
 	warn "Cannot reach $APP_REPO yet (private repository? git not installed?) — checked again when the app is fetched."
 info "user ${FRAPPE_USER} · bench ${BENCH_DIR} · site ${SITE} · Frappe ${FRAPPE_BRANCH} · ${ARCH}"
@@ -289,19 +286,7 @@ get_app() {  # get_app NAME REPO BRANCH [COMMIT]
 get_app erpnext https://github.com/frappe/erpnext "$ERPNEXT_BRANCH"
 get_app crm "$CRM_REPO" main "$CRM_REF"
 get_app whatsapp "$WHATSAPP_REPO" main "$WHATSAPP_REF"
-get_app ask_alyf "$ASK_ALYF_REPO" version-16 "$ASK_ALYF_REF"
 get_app pakistan_tax_consultancy "$APP_REPO" "$APP_BRANCH"
-
-# Local changes to Ask ALYF (reasoning models reject `temperature`; the chat title can be renamed "Ask VVS").
-PATCH="${SCRIPT_DIR}/patches/ask_alyf-local.patch"
-if git -C apps/ask_alyf apply --reverse --check "$PATCH" 2>/dev/null; then
-	info "Ask ALYF local patch already applied"
-elif git -C apps/ask_alyf apply --check "$PATCH" 2>/dev/null; then
-	git -C apps/ask_alyf apply "$PATCH"
-	info "Ask ALYF local patch applied"
-else
-	warn "Ask ALYF local patch does not apply to this version — Ask VVS may fail on reasoning models (see $PATCH)"
-fi
 for a in frappe "${APPS[@]}"; do info "$a  $(git -C "apps/$a" describe --tags --always 2>/dev/null)"; done
 
 # ------------------------------------------------------------------------------------------------ 8. site
@@ -353,6 +338,22 @@ if [ -n "$RESTORE_DIR" ] && [ ! -f "sites/${SITE}/.restored" ]; then
 	info "restored; Administrator password reset"
 fi
 installed="$(bench --site "$SITE" list-apps 2>/dev/null || true)"
+# Ask VVS used to run on Ask ALYF, then on the standalone Flow app; it now runs on the Flow built into Frappe v16.6x. Take Ask ALYF off this site (a restored database may
+# still list it), and off the bench when no other site uses it. after_migrate removes its leftover icon and branding.
+if grep -qw "^ask_alyf" <<<"$installed"; then
+	if [ -d apps/ask_alyf ]; then bench --site "$SITE" uninstall-app ask_alyf --yes
+	else bench --site "$SITE" remove-from-installed-apps ask_alyf; fi
+	info "Ask ALYF removed from ${SITE}"
+	installed="$(bench --site "$SITE" list-apps 2>/dev/null || true)"
+fi
+if [ -d apps/ask_alyf ] && [ -z "$(other_sites_using ask_alyf)" ]; then bench remove-app ask_alyf --force; info "Ask ALYF removed from the bench"; fi
+if grep -qw "^flow" <<<"$installed"; then   # the standalone Flow app: its doctypes now belong to Frappe
+	bench --site "$SITE" remove-from-installed-apps flow
+	bench --site "$SITE" mariadb <<<"update \`tabModule Def\` set app_name='frappe' where name='Flow'"
+	info "standalone Flow app detached from ${SITE} (Frappe's built-in Flow takes over its tables on migrate)"
+	installed="$(bench --site "$SITE" list-apps 2>/dev/null || true)"
+fi
+if [ -d apps/flow ] && [ -z "$(other_sites_using flow)" ]; then bench remove-app flow --force; info "standalone Flow app removed from the bench"; fi
 for a in "${APPS[@]}"; do
 	if grep -qw "^$a" <<<"$installed"; then info "$a already installed"; else bench --site "$SITE" install-app "$a"; fi
 done
@@ -392,6 +393,19 @@ chmod o+x "$HOME_DIR" "$BENCH_DIR" "${BENCH_DIR}/sites"
 chmod -R o+rX "${BENCH_DIR}/sites/assets" "${BENCH_DIR}"/apps/*/*/public 2>/dev/null || true
 sudo nginx -t
 sudo systemctl reload nginx
+# Frappe's built-in Flow runs its turns in the flow-server daemon, which bench's supervisor config does not include.
+sudo tee "/etc/supervisor/conf.d/${BENCH_NAME}-flow-server.conf" >/dev/null <<SUP
+[program:${BENCH_NAME}-flow-server]
+command=${BENCH_DIR}/env/bin/python -m frappe.utils.bench_helper frappe flow-server serve
+directory=${BENCH_DIR}/sites
+user=${FRAPPE_USER}
+autostart=true
+autorestart=true
+stopwaitsecs=10
+stdout_logfile=${BENCH_DIR}/logs/flow-server.log
+stderr_logfile=${BENCH_DIR}/logs/flow-server.error.log
+SUP
+sudo supervisorctl reread && sudo supervisorctl update
 sudo supervisorctl restart all || warn "a process did not start — see: sudo supervisorctl status, and ${BENCH_DIR}/logs/"
 sudo supervisorctl status || true
 
@@ -448,7 +462,8 @@ cat <<EOF
    1. Restored site: sign in and check the data. Demo users$( [ "$DEMO_PASSWORDS" = "reset" ] && echo " now use VVS_DEMO_PASSWORD from ${SECRETS}" || echo " keep their old passwords").
       New site (no RESTORE_DIR): open ${BASE_URL}/desk and finish the ERPNext setup wizard first.
    2. Portal → Staff → Settings: switch WhatsApp, email and SMS from test mode to the live accounts.
-   3. Ask VVS: check the OpenAI key and credits in Ask ALYF Settings, and give staff access on the Team page.
+   3. Ask VVS: in Desk → Flow connect an AI provider (OpenAI key) and pick a chat model, run
+      "bench --site ${SITE} migrate" (creates the Ask VVS agents), then give staff access on the Team page.
    4. Before real clients are added, remove the demo filing season (45 clients, visits, consultations):
         bench --site ${SITE} execute pakistan_tax_consultancy.setup.demo_season.remove
       and disable the other demo users (…@demo.taxportal.example) in Desk → User.

@@ -1,14 +1,15 @@
 /**
- * Ask VVS — the Ask ALYF assistant in the staff portal. A header button opens a right-hand drawer: ask about any data
+ * Ask VVS — the Frappe Flow assistant in the staff portal. A header button opens a right-hand drawer: ask about any data
  * the user may see (answers, tables, charts), or in Agent mode let it propose changes that the user approves.
  * All model output arrives as sanitised HTML from pakistan_tax_consultancy.api.ask_vvs; nothing is rendered raw here.
+ * A turn runs in Frappe Flow's flow-server: `send` starts it and the drawer polls until `running` is false.
  */
 import {
   ArrowUp, Check, ChevronDown, History, Loader2, MessageSquarePlus, Settings2, Sparkles, Square, Wand2, X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -25,11 +26,10 @@ const STORE = "ask-vvs:conversation";
 interface Status { installed: boolean; has_access: boolean; can_manage: boolean; configured: boolean; enabled: boolean; agent_mode: boolean }
 interface Step { label: string; status?: string }
 interface FrappeChart { type?: string; title?: string; colors?: string[]; data?: { labels?: string[]; datasets?: { name?: string; values?: number[]; chartType?: string }[] } }
-interface Msg { id: string; role: "user" | "assistant" | "system"; text?: string; html?: string; charts?: FrappeChart[]; steps?: Step[]; files?: { name: string; url: string }[] }
-interface Pending { call_id: string; summary: string; tool: string; needs_confirmation: boolean }
-interface PortalLink { label: string; to: string; desk?: boolean }
-interface Conversation { name: string; title: string; messages: Msg[]; pending: Pending[]; links: PortalLink[] }
-interface Job { conversation: string; user_message_id: string; job_id: string }
+interface Msg { id: string; role: "user" | "assistant" | "system"; text?: string; html?: string; error?: boolean; charts?: FrappeChart[]; steps?: Step[]; files?: { name: string; url: string }[] }
+interface Pending { call_id: string; summary: string; summary_html: string }
+type Mode = "Ask" | "Agent";
+interface Conversation { name: string; title: string; mode: Mode; messages: Msg[]; pending: Pending[]; running: boolean }
 
 const PALETTE = ["#d4af37", "#2a78d6", "#1baf7a", "#eb6834", "#8b5cf6", "#dc2626", "#0ea5e9", "#64748b"];
 
@@ -109,7 +109,7 @@ function Steps({ steps, live }: { steps: Step[]; live?: boolean }) {
   );
 }
 
-function Bubble({ m }: { m: Msg }) {
+function Bubble({ m, onLink }: { m: Msg; onLink: (to: string) => void }) {
   if (m.role === "user") {
     return <div className="ms-10 self-end whitespace-pre-wrap rounded-2xl rounded-ee-md bg-primary px-3.5 py-2 text-sm text-primary-foreground shadow-sm">{m.text}</div>;
   }
@@ -120,7 +120,13 @@ function Bubble({ m }: { m: Msg }) {
     <div className="me-4 space-y-2">
       {!!m.steps?.length && <Steps steps={m.steps} />}
       {/* sanitised on the server (api/ask_vvs.py _html) */}
-      <div className="ask-html rounded-2xl rounded-es-md border bg-card px-3.5 py-2.5 text-sm shadow-sm" dangerouslySetInnerHTML={{ __html: m.html || "" }} />
+      <div className={cn("ask-html rounded-2xl rounded-es-md border px-3.5 py-2.5 text-sm shadow-sm", m.error ? "border-destructive/40 bg-destructive/5" : "bg-card")}
+        dangerouslySetInnerHTML={{ __html: m.html || "" }}
+        onClick={(e) => {  // record links the assistant writes (/portal/staff/returns/X) open inside the portal
+          const a = (e.target as HTMLElement).closest("a");
+          const href = a?.getAttribute("href") || "";
+          if (href.startsWith("/portal/")) { e.preventDefault(); onLink(href.slice("/portal".length)); }
+        }} />
       {m.charts?.map((c, i) => <ChartView key={i} chart={c} />)}
     </div>
   );
@@ -130,12 +136,12 @@ function Bubble({ m }: { m: Msg }) {
 function Drawer({ status, onClose }: { status: Status; onClose: () => void }) {
   const { pathname } = useLocation();
   const path = pathname.replace(/^\/portal/, "");
+  const navigate = useNavigate();
   const { data: site } = useSite();
   const [conv, setConv] = useState<Conversation | null>(null);
-  const [job, setJob] = useState<Job | null>(null);
-  const [steps, setSteps] = useState<Step[]>([]);
+  const [thinking, setThinking] = useState(false);
   const [text, setText] = useState("");
-  const [mode, setMode] = useState<"Ask" | "Agent">("Ask");
+  const [mode, setMode] = useState<Mode>("Ask");
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -148,6 +154,7 @@ function Drawer({ status, onClose }: { status: Status; onClose: () => void }) {
     try {
       const c = await apiGet<Conversation>(`${A}.open_conversation`, name ? { conversation: name } : undefined);
       setConv(c);
+      setMode(c.mode);
       store.set(c.name);
     } catch (e) {
       if (name) { store.set(null); void open(null); } else setErr(e);
@@ -155,48 +162,56 @@ function Drawer({ status, onClose }: { status: Status; onClose: () => void }) {
   }, []);
 
   useEffect(() => { void open(store.get()); }, [open]);
-  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [conv?.messages.length, steps.length, job]);
+  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [conv?.messages.length, thinking]);
   useEffect(() => { inputRef.current?.focus(); }, []);
 
-  // poll the background run until the answer lands
+  const running = !!conv?.running;
+  const busyNow = thinking || busy || running;
+
+  // poll the running turn until it ends or pauses for approval
   useEffect(() => {
-    if (!job) return;
+    if (!conv?.running) return;
     let alive = true;
-    let misses = 0;
-    const tick = async () => {
-      if (!alive) return;
-      try {
-        const r = await apiGet<{ status: string; steps?: Step[]; conversation?: Conversation }>(`${A}.poll`, { ...job, mode });
-        if (!alive) return;
-        if (r.status === "pending") { setSteps(r.steps ?? []); misses = 0; }
-        else if (r.status === "completed" && r.conversation) { setConv(r.conversation); setJob(null); setSteps([]); return; }
-        else if (r.status === "missing" && ++misses < 8) { /* job not picked up yet */ }
-        else { setErr(new Error(r.status === "failed" ? "Ask VVS could not finish this answer. Try again or rephrase." : "The answer was lost — is the background worker running?")); setJob(null); setSteps([]); void open(job.conversation); return; }
-      } catch (e) { if (++misses > 8) { setErr(e); setJob(null); return; } }
-      setTimeout(tick, 1200);
-    };
-    const t = setTimeout(tick, 900);
+    const t = setTimeout(async () => {
+      try { const c = await apiGet<Conversation>(`${A}.poll`, { conversation: conv.name }); if (alive) setConv(c); }
+      catch (e) { if (alive) { setErr(e); setConv((c) => (c ? { ...c, running: false } : c)); } }
+    }, 1500);
     return () => { alive = false; clearTimeout(t); };
-  }, [job, mode, open]);
+  }, [conv]);
 
   async function send(message: string) {
     const msg = message.trim();
-    if (!msg || job || !conv) return;
+    if (!msg || busyNow || !conv) return;
     setErr(null);
     setText("");
-    setConv({ ...conv, messages: [...conv.messages, { id: `local-${Date.now()}`, role: "user", text: msg }], pending: [], links: [] });
+    setConv({ ...conv, messages: [...conv.messages, { id: `local-${Date.now()}`, role: "user", text: msg }], pending: [], running: false });
+    setThinking(true);
     try {
-      const r = await apiCall<Job & { conversation: string }>(`${A}.send`, { message: msg, conversation: conv.name, mode, path });
-      setJob({ conversation: r.conversation, user_message_id: r.user_message_id, job_id: r.job_id });
-    } catch (e) { setErr(e); void open(conv.name); }
+      const c = await apiCall<Conversation>(`${A}.send`, { message: msg, conversation: conv.name, mode, path });
+      setConv(c);
+      store.set(c.name);
+    } catch (e) { setErr(e); void open(conv.name); } finally { setThinking(false); }
   }
 
-  async function decide(p: Pending, approve: boolean) {
+  /** Flow needs one answer for every proposed change at once, so Approve / Reject apply to all of them. */
+  async function decide(approve: boolean) {
     if (!conv) return;
     setBusy(true);
     setErr(null);
-    try { setConv(await apiCall<Conversation>(`${A}.decide`, { conversation: conv.name, call_id: p.call_id, approve: approve ? 1 : 0, mode: "Agent" })); }
+    try { setConv(await apiCall<Conversation>(`${A}.decide`, { conversation: conv.name, approve: approve ? 1 : 0 })); }
     catch (e) { setErr(e); } finally { setBusy(false); }
+  }
+
+  async function newChat(m: Mode = mode) {
+    setShowHistory(false);
+    try { const c = await apiCall<Conversation>(`${A}.new_conversation`, { mode: m }); setConv(c); setMode(c.mode); store.set(c.name); } catch (e) { setErr(e); }
+  }
+
+  /** A chat is bound to one agent: switching mode in a chat that has messages starts a new one. */
+  function switchMode(m: Mode) {
+    if (m === mode) return;
+    setMode(m);
+    if (conv?.messages.length) void newChat(m);
   }
 
   const empty = conv && !conv.messages.some((m) => m.role !== "system");
@@ -214,8 +229,8 @@ function Drawer({ status, onClose }: { status: Status; onClose: () => void }) {
           </div>
           <button type="button" className="rounded-lg p-2 text-muted-foreground hover:bg-accent" title="Earlier chats" aria-label="Earlier chats"
             onClick={() => setShowHistory(!showHistory)}><History className="h-4 w-4" /></button>
-          <button type="button" className="rounded-lg p-2 text-muted-foreground hover:bg-accent" title="New chat" aria-label="New chat" disabled={!!job}
-            onClick={async () => { setShowHistory(false); try { const c = await apiCall<Conversation>(`${A}.new_conversation`); setConv(c); store.set(c.name); } catch (e) { setErr(e); } }}>
+          <button type="button" className="rounded-lg p-2 text-muted-foreground hover:bg-accent" title="New chat" aria-label="New chat" disabled={busyNow}
+            onClick={() => void newChat()}>
             <MessageSquarePlus className="h-4 w-4" /></button>
           <button type="button" className="rounded-lg p-2 text-muted-foreground hover:bg-accent" aria-label="Close" onClick={onClose}><X className="h-4 w-4" /></button>
         </header>
@@ -223,7 +238,7 @@ function Drawer({ status, onClose }: { status: Status; onClose: () => void }) {
         {showHistory && (
           <div className="max-h-72 overflow-y-auto border-b bg-muted/30 p-2">
             {!history.data?.length ? <p className="p-3 text-sm text-muted-foreground">{history.isLoading ? "Loading…" : "No earlier chats."}</p> : history.data.map((h) => (
-              <button key={h.name} type="button" disabled={!!job} onClick={() => { setShowHistory(false); void open(h.name); }}
+              <button key={h.name} type="button" disabled={busyNow} onClick={() => { setShowHistory(false); void open(h.name); }}
                 className={cn("block w-full truncate rounded-lg px-3 py-2 text-start text-sm hover:bg-accent", h.name === conv?.name && "bg-accent font-medium")}>
                 {h.title}<span className="block text-[11px] text-muted-foreground">{new Date(h.modified).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
               </button>
@@ -250,29 +265,26 @@ function Drawer({ status, onClose }: { status: Status; onClose: () => void }) {
               </div>
             </div>
           )}
-          {conv?.messages.map((m) => <Bubble key={m.id} m={m} />)}
-          {job && (
+          {conv?.messages.map((m) => <Bubble key={m.id} m={m} onLink={(to) => { onClose(); navigate(to); }} />)}
+          {busyNow && (
             <div className="me-4 rounded-2xl rounded-es-md border bg-card px-3.5 py-2.5 shadow-sm">
-              <Steps steps={steps.length ? steps : [{ label: "Thinking…" }]} live />
+              <Steps steps={[{ label: busy ? "Working on it…" : "Thinking…" }]} live />
             </div>
           )}
-          {!job && conv?.pending.map((p) => (
-            <div key={p.call_id} className="me-4 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
-              <p className="flex items-center gap-1.5 font-semibold"><Wand2 className="h-4 w-4 text-amber-600" /> Proposed change</p>
-              <p className="mt-1 text-muted-foreground">{p.summary}</p>
+          {!busyNow && !!conv?.pending.length && (
+            <div className="me-4 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+              <p className="flex items-center gap-1.5 font-semibold"><Wand2 className="h-4 w-4 text-amber-600" />
+                {conv.pending.length === 1 ? "Proposed change" : `${conv.pending.length} proposed changes`}</p>
+              {conv.pending.map((p) => (
+                // sanitised on the server (api/ask_vvs.py _html)
+                <div key={p.call_id} className="ask-html mt-1.5 text-muted-foreground" dangerouslySetInnerHTML={{ __html: p.summary_html }} />
+              ))}
               <div className="mt-2.5 flex gap-2">
-                <button type="button" disabled={busy} onClick={() => void decide(p, true)}
-                  className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-60">Approve</button>
-                <button type="button" disabled={busy} onClick={() => void decide(p, false)}
-                  className="rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-accent disabled:opacity-60">Reject</button>
+                <button type="button" onClick={() => void decide(true)}
+                  className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">{conv.pending.length === 1 ? "Approve" : "Approve all"}</button>
+                <button type="button" onClick={() => void decide(false)}
+                  className="rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-accent">Reject</button>
               </div>
-            </div>
-          ))}
-          {!job && !!conv?.links.length && (
-            <div className="flex flex-wrap gap-2">
-              {conv.links.map((l) => l.desk
-                ? <a key={l.to} href={l.to} target="_blank" rel="noreferrer" className="rounded-full border px-3 py-1 text-xs font-semibold hover:bg-accent">{l.label} ↗</a>
-                : <Link key={l.to} to={l.to} onClick={onClose} className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/15">Open {l.label} →</Link>)}
             </div>
           )}
           <InlineError error={err} />
@@ -289,18 +301,20 @@ function Drawer({ status, onClose }: { status: Status; onClose: () => void }) {
               {status.agent_mode && (
                 <div className="flex rounded-lg bg-muted p-0.5 text-[11px] font-semibold" role="radiogroup" aria-label="Mode">
                   {(["Ask", "Agent"] as const).map((m) => (
-                    <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)} disabled={!!job}
+                    <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => switchMode(m)} disabled={busyNow}
                       className={cn("rounded-md px-2.5 py-1 transition", mode === m ? "bg-background shadow-sm" : "text-muted-foreground")}>{m}</button>
                   ))}
                 </div>
               )}
               <p className="flex-1 truncate text-[10px] text-muted-foreground">{mode === "Agent" ? "Changes need your approval" : "Read-only · answers may be wrong — check key figures"}</p>
-              {job ? (
-                <button type="button" aria-label="Stop" title="Stop" onClick={() => void apiCall(`${A}.stop`, { ...job }).catch(setErr)}
+              {running ? (
+                <button type="button" aria-label="Stop" title="Stop"
+                  onClick={() => conv && apiCall<Conversation>(`${A}.stop`, { conversation: conv.name }).then(setConv).catch(setErr)}
                   className="grid h-8 w-8 place-items-center rounded-lg bg-foreground text-background"><Square className="h-3.5 w-3.5" /></button>
               ) : (
-                <button type="submit" aria-label="Send" disabled={!text.trim() || !conv}
-                  className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground transition disabled:opacity-40"><ArrowUp className="h-4 w-4" /></button>
+                <button type="submit" aria-label="Send" disabled={!text.trim() || !conv || busyNow}
+                  className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground transition disabled:opacity-40">
+                  {busyNow ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}</button>
               )}
             </div>
           </div>
@@ -324,14 +338,14 @@ function Unavailable({ status, onClose, onGranted }: { status: Status; onClose: 
           <h2 className="text-lg font-semibold">Ask VVS</h2>
           {needsSetup ? (
             <p className="text-sm text-muted-foreground">The assistant needs an AI provider before it can answer.
-              {status.can_manage ? " Open Ask ALYF Settings in Desk, tick Enabled and add a provider, API key and model." : " Ask your admin to set it up."}</p>
+              {status.can_manage ? " In Desk, open Flow and connect an AI provider (API key), then run migrate." : " Ask your admin to set it up."}</p>
           ) : (
             <p className="text-sm text-muted-foreground">Ask VVS is not switched on for your account.{status.can_manage ? "" : " Ask your admin to turn it on for you on the Team page."}</p>
           )}
           <InlineError error={err} />
           <div className="flex justify-center gap-2">
             {status.can_manage && needsSetup && (
-              <a href="/app/ask-alyf-settings" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+              <a href="/desk/flow" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
                 <Settings2 className="h-4 w-4" /> Open settings</a>
             )}
             {status.can_manage && !status.has_access && me?.user && (
@@ -348,7 +362,18 @@ function Unavailable({ status, onClose, onGranted }: { status: Status; onClose: 
 /** Header button + drawer. Hidden when the app is not installed, or for staff without access when they cannot manage it. */
 export function AskVvs() {
   const { data: status, mutate } = useApi<Status>(`${A}.status`, undefined, { revalidateIfStale: false });
-  const [open, setOpen] = useState(false);
+  // `?ask=1` (the Ask VVS tile on the Desk apps screen) opens the drawer once, then drops the flag from the URL
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(() => new URLSearchParams(location.search).get("ask") === "1");
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("ask") !== "1") return;
+    setOpen(true);
+    params.delete("ask");
+    const search = params.toString();
+    navigate({ pathname: location.pathname, search: search ? `?${search}` : "" }, { replace: true });
+  }, [location.search, location.pathname, navigate]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") { e.preventDefault(); setOpen((o) => !o); } };
     window.addEventListener("keydown", key);

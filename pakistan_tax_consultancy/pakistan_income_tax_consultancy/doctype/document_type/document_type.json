@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "document_type_name",
   "category",
   "client_hint",
@@ -12,9 +13,15 @@
   "is_active",
   "is_identity_document",
   "is_sensitive",
-  "description"
+  "description",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "document_type_name",
    "fieldtype": "Data",
@@ -64,10 +71,16 @@
    "fieldname": "description",
    "fieldtype": "Small Text",
    "label": "Description"
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-16 22:00:00.000000",
+ "modified": "2026-12-08 04:57:47.368020",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Document Type",

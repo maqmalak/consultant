@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "company_name",
   "status",
   "client_type",
@@ -34,9 +35,15 @@
   "cb_maps",
   "maps_url",
   "place_id",
-  "apify_run"
+  "apify_run",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "company_name",
    "fieldtype": "Data",
@@ -201,10 +208,16 @@
    "fieldtype": "Data",
    "label": "Apify Run",
    "read_only": 1
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-17 06:00:00.000000",
+ "modified": "2026-12-08 04:57:47.368654",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Lead Prospect",

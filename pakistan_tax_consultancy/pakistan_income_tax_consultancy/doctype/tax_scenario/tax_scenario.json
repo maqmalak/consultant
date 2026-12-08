@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "title",
   "tax_return",
   "tax_client",
@@ -24,9 +25,15 @@
   "applied_by",
   "cb_apply",
   "applied_calculation",
-  "before_lines"
+  "before_lines",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "title",
    "fieldtype": "Data",
@@ -150,10 +157,16 @@
    "label": "Return lines before applying",
    "read_only": 1,
    "hidden": 1
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-17 15:00:00.000000",
+ "modified": "2026-12-08 04:57:47.371352",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Tax Scenario",

@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "visit_type",
   "tax_client",
   "full_name",
@@ -34,9 +35,15 @@
   "sb_conv",
   "converted_client",
   "cb4",
-  "conversion_date"
+  "conversion_date",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "default": "Prospect",
    "fieldname": "visit_type",
@@ -217,10 +224,16 @@
    "fieldtype": "Datetime",
    "label": "Conversion Date",
    "read_only": 1
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-17 06:00:00.000000",
+ "modified": "2026-12-08 04:57:47.369826",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Site Visit",

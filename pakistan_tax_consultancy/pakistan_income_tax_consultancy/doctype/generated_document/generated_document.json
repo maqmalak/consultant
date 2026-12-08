@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "document_type",
   "tax_client",
   "client_name",
@@ -20,9 +21,15 @@
   "print_format",
   "sb2",
   "file",
-  "remarks"
+  "remarks",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "document_type",
    "fieldtype": "Select",
@@ -129,10 +136,16 @@
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Remarks"
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-17 02:30:00.000000",
+ "modified": "2026-12-08 04:57:47.368444",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Generated Document",

@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "tax_return",
   "tax_client",
   "client_name",
@@ -20,9 +21,15 @@
   "sb_comments",
   "compliance_observations",
   "comments",
-  "client_visible_comments"
+  "client_visible_comments",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "tax_return",
    "fieldtype": "Link",
@@ -123,10 +130,16 @@
    "fieldname": "client_visible_comments",
    "fieldtype": "Text",
    "label": "Client Visible Comments"
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-16 10:00:00.000000",
+ "modified": "2026-12-08 04:57:47.371261",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Tax Review",

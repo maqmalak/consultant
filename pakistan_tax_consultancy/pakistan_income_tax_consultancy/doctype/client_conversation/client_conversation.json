@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "whatsapp_profile",
   "contact_name",
   "phone",
@@ -20,9 +21,15 @@
   "last_direction",
   "cb2",
   "last_message_at",
-  "last_incoming_at"
+  "last_incoming_at",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "whatsapp_profile",
    "fieldtype": "Link",
@@ -118,10 +125,16 @@
    "fieldname": "last_incoming_at",
    "fieldtype": "Datetime",
    "label": "Last Incoming At"
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-17 03:00:00.000000",
+ "modified": "2026-12-08 04:57:47.367265",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Client Conversation",

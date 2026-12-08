@@ -5,6 +5,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "details_tab",
   "tax_client",
   "client_name",
   "service",
@@ -30,9 +31,15 @@
   "required_documents",
   "sb_notes",
   "notes",
-  "internal_notes"
+  "internal_notes",
+  "connections_tab"
  ],
  "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
   {
    "fieldname": "tax_client",
    "fieldtype": "Link",
@@ -193,10 +200,16 @@
    "fieldtype": "Text",
    "label": "Internal Notes",
    "permlevel": 2
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-10-16 22:00:00.000000",
+ "modified": "2026-12-08 04:57:47.370757",
  "modified_by": "Administrator",
  "module": "Pakistan Income Tax Consultancy",
  "name": "Tax Engagement",
