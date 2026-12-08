@@ -8,7 +8,7 @@ import {
   ImageIcon, MessageCircle, Phone, PhoneCall, Save, SlidersHorizontal, UserCheck, UserPen, X, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import useSWR from "swr";
 import { ChildTable, type Col } from "@/components/common/child-table";
 import { FileUpload } from "@/components/common/file-upload";
@@ -156,6 +156,9 @@ export function ReturnWizard() {
   const timer = useRef<number>();
 
   useEffect(() => { if (server && !dirty) setDoc(server); }, [server, dirty]);
+  // the questionnaire as answered on screen (not yet saved for on-behalf staff); "What the client told us" follows it live
+  const [answers, setAnswers] = useState<Record<string, number> | null>(null);
+  useEffect(() => { if (server) setAnswers(answersOf(server)); }, [server]);
   const editable = !!doc && EDITABLE.includes(doc.workflow_state) && hasRole("Tax Consultant", "Tax Admin", "System Manager");
   const canEnter = !!doc && DETAILS_STATES.includes(doc.workflow_state) && hasRole(...ON_BEHALF_ROLES);
 
@@ -314,10 +317,18 @@ export function ReturnWizard() {
             <>
               <ClientYearCard doc={doc} ov={ov} />
               <QuestionnaireCard doc={doc} editable={editable} canEnter={canEnter} change={change}
+                answers={answers ?? answersOf(doc)} setAnswers={setAnswers}
                 rebuild={async () => { await save(); await staff.regenerateChecklist(doc.name); void overview.mutate(); }}
                 onDone={async () => { await mutate(); void overview.mutate(); }} />
-              <ClientDetailsPanel doc={doc} editable={editable}
-                canEnter={canEnter} onDone={async () => { await mutate(); void overview.mutate(); }} />
+              <ClientDetailsPanel doc={doc} editable={editable} canEnter={canEnter}
+                questions={editable ? answersOf(doc) : answers ?? answersOf(doc)}
+                beforeSave={async () => {
+                  // keep the answers and the details in step: save what the questionnaire shows first
+                  if (editable) { if (dirty) await save(); return; }
+                  const now = answers ?? answersOf(doc);
+                  if (QUESTIONS.some(([k]) => now[k] !== (doc[k] ? 1 : 0))) await staff.saveAnswersForClient(doc.name, now);
+                }}
+                onDone={async () => { await mutate(); void overview.mutate(); }} />
             </>
           )}
 
@@ -749,17 +760,17 @@ function ClientConfirmation({ doc, canRecord, onDone }: { doc: Doc; canRecord: b
 
 /** The client's yes/no answers: decide the document checklist and which sections "What the client told us" shows.
  * The preparer edits them with the return (autosave); other team members answer for the client and save explicitly. */
-function QuestionnaireCard({ doc, editable, canEnter, change, rebuild, onDone }: {
-  doc: Doc; editable: boolean; canEnter: boolean; change: (p: Partial<Doc>) => void; rebuild: () => Promise<void>; onDone: () => Promise<void>;
+function QuestionnaireCard({ doc, editable, canEnter, change, answers, setAnswers, rebuild, onDone }: {
+  doc: Doc; editable: boolean; canEnter: boolean; change: (p: Partial<Doc>) => void; answers: Record<string, number>;
+  setAnswers: (a: Record<string, number>) => void; rebuild: () => Promise<void>; onDone: () => Promise<void>;
 }) {
   const onBehalf = !editable && canEnter;
-  const [answers, setAnswers] = useState<Record<string, number>>(() => Object.fromEntries(QUESTIONS.map(([k]) => [k, doc[k] ? 1 : 0])));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const value = (k: string) => (onBehalf ? !!answers[k] : !!doc[k]);
   const dirty = onBehalf && QUESTIONS.some(([k]) => (answers[k] ? 1 : 0) !== (doc[k] ? 1 : 0));
   return (
-    <Section title="Questionnaire" hint="Answers decide the document checklist and the sections in “What the client told us”.">
+    <Section title="Questionnaire" hint="Answers decide the document checklist; each Yes opens its section in “What the client told us” below.">
       <div className="grid gap-2 sm:grid-cols-2">
         {QUESTIONS.map(([key, q]) => (
           <label key={key} className={cn("flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors",
@@ -785,6 +796,11 @@ function QuestionnaireCard({ doc, editable, canEnter, change, rebuild, onDone }:
   );
 }
 
+/** A return's saved yes/no answers as 1/0. */
+function answersOf(doc: Doc): Record<string, number> {
+  return Object.fromEntries(QUESTIONS.map(([k]) => [k, doc[k] ? 1 : 0]));
+}
+
 /** Every team role may act for a client; the server applies record scope. */
 const ON_BEHALF_ROLES = ["System Manager", "Tax Admin", "Tax Consultant", "Tax Reviewer", "Tax Approver", "Filing Officer", "Field Officer", "Data Entry Officer"];
 const PREPARATION_STATES = ["Documents Pending", "Draft", "Changes Required"];
@@ -792,8 +808,10 @@ const PREPARATION_STATES = ["Documents Pending", "Draft", "Changes Required"];
 const DETAILS_STATES = [...PREPARATION_STATES, "Pending Review", "Under Review", "Reviewed", "Awaiting Client Confirmation", "Approved"];
 
 /** What the client typed in "My details" (or staff entered for them), with one click to copy it into the schedules. */
-function ClientDetailsPanel({ doc, editable, canEnter, onDone }: { doc: Doc; editable: boolean; canEnter: boolean; onDone: () => Promise<void> }) {
-  const [entering, setEntering] = useState(false);
+function ClientDetailsPanel({ doc, editable, canEnter, questions, beforeSave, onDone }: {
+  doc: Doc; editable: boolean; canEnter: boolean; questions: Record<string, number>; beforeSave: () => Promise<void>; onDone: () => Promise<void>;
+}) {
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [done, setDone] = useState<number | null>(null);
@@ -803,22 +821,21 @@ function ClientDetailsPanel({ doc, editable, canEnter, onDone }: { doc: Doc; edi
   return (
     <Section title="What the client told us" hint={doc.client_details_updated_on
       ? `${doc.client_details_entered_by ? `Entered for the client by ${doc.client_details_entered_by}` : "Entered by the client in the portal"} · last change ${new Date(doc.client_details_updated_on).toLocaleString("en-GB")}${doc.client_details_imported_on ? ` · copied ${new Date(doc.client_details_imported_on).toLocaleString("en-GB")}` : ""}`
-      : canEnter ? "Nothing yet — the client can use “My details” in the portal, or enter what they told you." : "The client has not entered anything yet — they can use “My details” in the portal."}>
-      {canEnter && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2.5">
-          <UserPen className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
-          <p className="min-w-0 flex-1 text-sm">Client told you by phone, WhatsApp or in person? Enter it for them.
-            {!PREPARATION_STATES.includes(doc.workflow_state) && <span className="block text-xs text-muted-foreground">The return is “{doc.workflow_state}” — a change now is flagged to the consultant to check.</span>}</p>
-          <Button size="sm" variant="outline" onClick={() => setEntering(true)}>{sections.length || extras.length ? "Edit for client" : "Enter for client"}</Button>
-        </div>
-      )}
-      <Dialog open={entering} onClose={() => setEntering(false)} title={`What ${doc.client_name} told us`} size="xl">
-        <MyDetails onBehalf onSaved={() => void onDone()}
-          detail={{ name: doc.name, client_details: d, can_edit_answers: true, questions: Object.fromEntries(QUESTIONS.map(([k]) => [k, doc[k] ? 1 : 0])) }} />
-      </Dialog>
+      : canEnter ? "Fill in a section for each Yes in the questionnaire — what the client typed in “My details”, or told you by phone, WhatsApp or in person." : "The client has not entered anything yet — they can use “My details” in the portal."}>
+      {canEnter ? (
+        <>
+          <div className="flex items-start gap-2 rounded-xl border border-sky-500/30 bg-sky-500/5 px-3 py-2.5 text-sm">
+            <UserPen className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+            <p className="min-w-0 flex-1">Your name is recorded with what you enter; nothing changes the return until it is copied in.
+              {!PREPARATION_STATES.includes(doc.workflow_state) && <span className="block text-xs text-muted-foreground">The return is “{doc.workflow_state}” — a change now is flagged to the consultant to check.</span>}</p>
+          </div>
+          <MyDetails key={`${doc.name}:${doc.client_details_updated_on ?? ""}`} onBehalf embedded onlyYes beforeSave={beforeSave}
+            onSaved={() => void onDone()} onExit={() => navigate("/staff/returns")} detail={{ name: doc.name, client_details: d, can_edit_answers: true, questions }} />
+        </>
+      ) : null}
       {sections.length || extras.length ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
+          {!canEnter && <div className="grid gap-3 sm:grid-cols-2">
             {sections.map(([key, rows]) => (
               <div key={key} className="rounded-md border p-3 text-sm">
                 <p className="mb-1 font-semibold capitalize">{key.replace(/_/g, " ")}</p>
@@ -832,7 +849,7 @@ function ClientDetailsPanel({ doc, editable, canEnter, onDone }: { doc: Doc; edi
               <div key={k} className="rounded-md border p-3 text-sm"><p className="font-semibold capitalize">{k.replace(/_/g, " ")}</p>
                 <p className="whitespace-pre-wrap text-muted-foreground">{typeof d[k] === "number" ? money(d[k]) : String(d[k])}</p></div>
             ))}
-          </div>
+          </div>}
           <InlineError error={err} />
           {editable && (
             <div className="flex flex-wrap items-center gap-3">

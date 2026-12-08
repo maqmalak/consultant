@@ -74,7 +74,9 @@ function LeverRow({ lever, value, onChange }: { lever: Lever; value: number; onC
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{lever.label}</p>
           <p className="text-[11px] text-muted-foreground">
-            This year {money(lever.base)}{lever.last_year !== null && <> · last year {money(lever.last_year)}</>}
+            {lever.base === 0 && lever.last_year === null
+              ? "Not on this return — slide to try it"
+              : <>This year {money(lever.base)}{lever.last_year !== null && <> · last year {money(lever.last_year)}</>}</>}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -102,6 +104,56 @@ function LeverRow({ lever, value, onChange }: { lever: Lever; value: number; onC
         )}
       </div>
       {lever.hint && <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{lever.hint}</p>}
+    </div>
+  );
+}
+
+/** Groups with many small, mostly-unused items (every deduction and credit type): one card, one row per item. */
+const COMPACT_GROUPS = new Set<Group>(["deduction", "credit"]);
+
+/** The card's last row: the group's simulated total, with the actual total and the change when they differ. */
+function GroupTotal({ levers, values }: { levers: Lever[]; values: Record<string, number> }) {
+  const actual = levers.reduce((s, l) => s + l.base, 0);
+  const sim = levers.reduce((s, l) => s + (values[l.key] ?? l.base), 0);
+  const diff = sim - actual;
+  return (
+    <div className="flex items-center gap-3 rounded-b-xl bg-muted/40 px-3 py-2 text-sm">
+      <span className="flex-1 font-semibold">Total</span>
+      {Math.abs(diff) >= 1 && (
+        <span className="text-xs text-muted-foreground">actual {money(actual)}
+          <span className={cn("ms-1.5 font-semibold", diff > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
+            {diff > 0 ? "+" : "−"}{money(Math.abs(diff))}</span></span>
+      )}
+      <span className="w-[7.5rem] text-end font-bold tabular-nums">{money(sim)}</span>
+      <span className="w-[1.125rem]" />
+    </div>
+  );
+}
+
+/** One deduction / credit type as a row of its group's card: name, slider, amount; reset when changed. */
+function CompactLever({ lever, value, onChange }: { lever: Lever; value: number; onChange: (v: number) => void }) {
+  const st = GROUP_STYLE[lever.group];
+  const max = Math.max(lever.max, value);
+  const step = max > 5_000_000 ? 10_000 : max > 500_000 ? 1_000 : 100;
+  const changed = Math.abs(value - lever.base) >= 1;
+  const unused = lever.base === 0 && lever.last_year === null && !changed;
+  const sub = lever.base === 0 && lever.last_year === null ? null
+    : `This year ${money(lever.base)}${lever.last_year !== null ? ` · LY ${money(lever.last_year)}` : ""}`;
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 transition sm:flex-nowrap", changed && "bg-primary/5")}>
+      <div className="w-full min-w-0 sm:w-48 sm:shrink-0">
+        <p className={cn("truncate text-[13px] font-medium", unused && "text-muted-foreground")} title={lever.label}>{lever.label}</p>
+        {sub && <p className="truncate text-[10px] text-muted-foreground">{sub}</p>}
+      </div>
+      <input type="range" min={0} max={max} step={step} value={value} aria-label={lever.label}
+        onChange={(e) => onChange(Number(e.target.value))} className={cn("h-1.5 min-w-0 flex-1 cursor-pointer", st.bar)} />
+      <span className="flex items-center rounded-md border bg-input-bg focus-within:ring-2 focus-within:ring-ring/30">
+        <span className="ps-1.5 text-[10px] text-muted-foreground">Rs</span>
+        <input aria-label={`${lever.label} amount`} inputMode="numeric" className="h-7 w-24 bg-transparent px-1 text-end text-xs font-semibold tabular-nums outline-none"
+          value={Math.round(value).toLocaleString("en-PK")} onChange={(e) => onChange(Number(e.target.value.replace(/[^\d]/g, "")) || 0)} />
+      </span>
+      <button type="button" onClick={() => onChange(lever.base)} title="Back to actual" aria-label={`Reset ${lever.label}`}
+        className={cn("rounded p-0.5 text-primary hover:bg-primary/10", !changed && "invisible")}><RotateCcw className="h-3.5 w-3.5" /></button>
     </div>
   );
 }
@@ -281,7 +333,12 @@ export function SimulatorPage() {
               <section key={g} className="space-y-2">
                 <h2 className={cn("flex items-center gap-2 pt-1 text-xs font-bold uppercase tracking-wider", GROUP_STYLE[g].text)}>
                   {(() => { const Icon = GROUP_STYLE[g].icon; return <Icon className="h-3.5 w-3.5" />; })()}{ctx.groups[g]}</h2>
-                {shown.filter((l) => l.group === g).map((l) => <LeverRow key={l.key} lever={l} value={values[l.key] ?? l.base} onChange={set(l.key)} />)}
+                {COMPACT_GROUPS.has(g) ? (
+                  <div className="divide-y rounded-xl border bg-card">
+                    {shown.filter((l) => l.group === g).map((l) => <CompactLever key={l.key} lever={l} value={values[l.key] ?? l.base} onChange={set(l.key)} />)}
+                    <GroupTotal levers={ctx.levers.filter((l) => l.group === g)} values={values} />
+                  </div>
+                ) : shown.filter((l) => l.group === g).map((l) => <LeverRow key={l.key} lever={l} value={values[l.key] ?? l.base} onChange={set(l.key)} />)}
               </section>
             ))}
           </div>

@@ -78,12 +78,24 @@ def _group(key):
 	return {"inc": "income", "ded": "deduction", "cr": "credit", "wht": "paid", "adv": "paid", ADDBACK: "addback"}[kind]
 
 
+def _catalog() -> list[str]:
+	"""Levers offered even at Rs 0, so a what-if can add what the return does not have yet: every deduction and credit
+	type, add-backs and tax paid. Income is left out: a new income type's final / separate-block rate cannot be guessed."""
+	def options(doctype, field):
+		return [o for o in (frappe.get_meta(doctype).get_options(field) or "").split("\n") if o]
+
+	return [ADDBACK, *(f"ded|{o}" for o in options("Tax Return Deduction", "deduction_type")),
+		*(f"cr|{o}" for o in options("Tax Return Credit", "credit_type")), "wht", "adv"]
+
+
 def levers(snap: dict, ly_snap: dict | None) -> list[dict]:
-	"""Every lever with this year's amount and last year's (a lever exists if either year has it)."""
+	"""Every lever with this year's amount and last year's: income the return (or last year's) has, plus the full
+	catalogue of add-backs, deductions, credits and tax paid. Within a group, items in use come first."""
 	now, ly = amounts(snap), amounts(ly_snap) if ly_snap else {}
-	keys = list(dict.fromkeys([*now, *ly]))
+	keys = list(dict.fromkeys([*now, *ly, *_catalog()]))
 	order = list(GROUPS)
-	keys.sort(key=lambda k: (order.index(_group(k)), k))
+	used = lambda k: abs(now.get(k, 0.0)) >= 0.5 or abs(ly.get(k, 0.0)) >= 0.5  # noqa: E731
+	keys.sort(key=lambda k: (order.index(_group(k)), not used(k), k))
 	hints = {ADDBACK: _("Expenses not allowed against business income (e.g. personal use, no withholding, cash over limit) are added back to profit and taxed at normal rates.")}
 	out = []
 	for k in keys:

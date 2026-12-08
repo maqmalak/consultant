@@ -8,7 +8,8 @@ import {
   BookOpen, CalendarClock, CalendarRange, Check, ChevronDown, Clock, Copy, ExternalLink, Eye, EyeOff, FileStack, Globe, HelpCircle, LayoutGrid,
   LayoutTemplate, List, Lock, Newspaper, Package, Pencil, Plus, Quote, Search, Sparkles, Star, Tag, Trash2, type LucideIcon,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import useSWR from "swr";
 import { Empty, ErrorState, InlineError, Loading } from "@/components/common/states";
 import { RichTextEditor } from "@/components/forms/rich-text-editor";
@@ -504,7 +505,10 @@ function ManagerView({ m }: { m: Manager }) {
 
 // ------------------------------------------------------------------------------------------------ page
 export function ContentPage() {
-  const [tab, setTab] = useState(MANAGERS[0].key);
+  // ?tab=years etc. (the awesome bar links record types straight to their tab)
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(() => MANAGERS.find((m) => m.key === params.get("tab"))?.key ?? MANAGERS[0].key);
+  useEffect(() => { const k = params.get("tab"); if (k && MANAGERS.some((m) => m.key === k)) setTab(k); }, [params]);
   const m = MANAGERS.find((x) => x.key === tab)!;
   const { data: counts } = useSWR(["content-counts"], async () =>
     Object.fromEntries(await Promise.all(MANAGERS.map(async (x) => [x.key, await apiCall<number>("frappe.client.get_count", { doctype: x.doctype }).catch(() => 0)]))));

@@ -3,7 +3,7 @@
  * with sign out / switch account, and the awesome bar — Ctrl+K search over pages, quick actions and records.
  */
 import {
-  Bell, BellRing, CheckCheck, CornerDownLeft, ExternalLink, FilePlus2, FileText, Globe, LayoutGrid, LogOut, MessageCircle, Search,
+  Bell, BellRing, CheckCheck, CornerDownLeft, Database, ExternalLink, FilePlus2, FileText, Globe, LayoutGrid, LogOut, MessageCircle, Search,
   Settings2, ShieldCheck, Upload, User, UserPlus, Users, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -232,16 +232,17 @@ export function AwesomeBar({ staff }: { staff: boolean }) {
             </div>
             <ul className="max-h-[60vh] overflow-y-auto p-2">
               {hits.map((h, i) => {
-                const Icon = h.icon ?? (h.kind === "Client" ? Users : h.kind === "Document" ? FileText : h.kind === "Tax return" ? FileText : Search);
+                const Icon = h.icon ?? (h.kind === "Client" ? Users : h.kind === "Document" ? FileText : h.kind === "Tax return" ? FileText : h.kind === "Record type" ? Database : Search);
                 const header = i === 0 || hits[i - 1].kind !== h.kind;
                 return (
                   <li key={`${h.kind}:${h.href}:${h.title}`}>
-                    {header && <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{t(h.kind === "Page" ? "Pages" : h.kind === "Action" ? "Quick actions" : h.kind)}</p>}
+                    {header && <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{t(h.kind === "Page" ? "Pages" : h.kind === "Action" ? "Quick actions" : h.kind === "Record type" ? "Record types" : h.kind)}</p>}
                     <button onMouseEnter={() => setActive(i)} onClick={() => pick(h)}
                       className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start", i === active ? "bg-accent" : "hover:bg-accent/60")}>
                       <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg", h.kind === "Action" ? "bg-[#d4af37]/15 text-[#8a6914] dark:text-[#f3d77a]" : "bg-muted text-muted-foreground")}><Icon className="h-4 w-4" /></span>
                       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{h.title}</span>
                         {h.hint && <span className="block truncate text-xs text-muted-foreground">{h.hint}</span>}</span>
+                      {h.external && <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />}
                       {i === active && <CornerDownLeft className="h-4 w-4 text-muted-foreground" />}
                     </button>
                   </li>

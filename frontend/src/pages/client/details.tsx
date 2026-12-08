@@ -98,13 +98,15 @@ function Card({ icon: Icon, title, help, because, children }: { icon: typeof Bri
  * Sections follow `detail.questions` live: a "Yes" opens its section with an empty row ready to fill, a "No" hides it
  * (its rows are dropped on save). `embedded` drops the sticky save bar for use inside another page; `beforeSave` runs
  * first (staff: save questionnaire answers not saved yet, so the details and answers stay in step). */
-export function MyDetails({ detail, onSaved, onBehalf = false, embedded = false, onlyYes = false, beforeSave }: {
+export function MyDetails({ detail, onSaved, onBehalf = false, embedded = false, onlyYes = false, beforeSave, onExit }: {
   detail: Pick<ReturnDetail, "name" | "client_details" | "can_edit_answers" | "questions">; onSaved: () => void; onBehalf?: boolean;
   embedded?: boolean; onlyYes?: boolean; beforeSave?: () => Promise<void>;
+  /** When given, a "Save & exit" button saves and then calls it (only if the save worked). */
+  onExit?: () => void;
 }) {
   const { t } = useTranslation();
   const [d, setD] = useState<Details>(() => ({ ...(detail.client_details ?? {}) }));
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"" | "save" | "exit">("");
   const [err, setErr] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
   const editable = detail.can_edit_answers;
@@ -118,8 +120,8 @@ export function MyDetails({ detail, onSaved, onBehalf = false, embedded = false,
   const showHousehold = !onlyYes || !!(d.cash_in_hand || d.household_expenses_monthly || d.notes);
   const setRows = (k: string, r: Row[]) => { setD({ ...d, [k]: r }); setSaved(false); };
 
-  async function save() {
-    setBusy(true);
+  async function save(exit = false) {
+    setBusy(exit ? "exit" : "save");
     setErr(null);
     try {
       if (beforeSave) await beforeSave();
@@ -128,10 +130,11 @@ export function MyDetails({ detail, onSaved, onBehalf = false, embedded = false,
       setD((onBehalf ? await staff.saveClientDetails(detail.name, payload) : await apiCall<Details>(`${M.PORTAL}.save_details`, { tax_return: detail.name, details: payload })) as Details);
       setSaved(true);
       onSaved();
+      if (exit) onExit?.();
     } catch (e) {
       setErr(e);
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
@@ -209,7 +212,8 @@ export function MyDetails({ detail, onSaved, onBehalf = false, embedded = false,
       <InlineError error={err} />
       {editable ? (
         <div className={embedded ? "flex items-center gap-3" : "sticky bottom-20 z-10 flex items-center gap-3 rounded-lg border bg-background/95 p-3 shadow-lg backdrop-blur md:bottom-4"}>
-          <Button size="lg" loading={busy} onClick={() => void save()}>{onBehalf ? "Save for the client" : t("Save my details")}</Button>
+          <Button size="lg" loading={busy === "save"} disabled={!!busy} onClick={() => void save()}>{onBehalf ? "Save for the client" : t("Save my details")}</Button>
+          {onExit && <Button size="lg" variant="outline" loading={busy === "exit"} disabled={!!busy} onClick={() => void save(true)}>{t("Save & exit")}</Button>}
           {saved && <span className="flex items-center gap-1 text-sm text-success"><CheckCircle2 className="h-4 w-4" /> {onBehalf ? "Saved" : t("Saved — your consultant can see it")}</span>}
         </div>
       ) : <p className="text-sm text-muted-foreground">{t("Your return is in review. Message your consultant to change these details.")}</p>}

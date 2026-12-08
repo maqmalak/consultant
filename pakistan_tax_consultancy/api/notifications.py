@@ -85,6 +85,47 @@ def search(q: str = ""):
 		out.append({"kind": "Document", "title": d.document_name or d.document_type, "hint": " · ".join(filter(None,
 			[None if client else d.client_name, f"TY{d.tax_year}" if d.tax_year else None, d.status])),
 			"href": "/vault" if client else f"/staff/vault?client={d.tax_client}"})
+	if not client:
+		out.extend(_record_types(q))
 	for f in frappe.get_all("FAQ", {"published": 1, "question": ("like", like)}, ["name", "question"], limit=4):
 		out.append({"kind": "Help", "title": f.question, "hint": "FAQ", "href": "/faq", "external": True})
 	return out
+
+
+# Record types the portal has its own page for; every other one of the app's types opens its list in Desk.
+PORTAL_PAGES = {
+	"Tax Client": "/staff/clients", "Tax Return": "/staff/returns", "Site Visit": "/staff/visits", "Tax Document": "/staff/vault",
+	"Payment Proof": "/staff/payments", "Consultation Request": "/staff/consultations", "Tax Consultancy Settings": "/staff/settings",
+	"Service Package": "/staff/content?tab=packages", "Service": "/staff/content?tab=services", "FAQ": "/staff/content?tab=faq",
+	"Tax Update": "/staff/content?tab=updates", "Testimonial": "/staff/content?tab=testimonials", "Tax Year": "/staff/content?tab=years",
+	"Document Type": "/staff/content?tab=doctypes", "Promo Code": "/staff/content?tab=promo",
+}
+MODULE = "Pakistan Income Tax Consultancy"
+ADMIN_ROLES = {"System Manager", "Tax Admin"}
+# Setup (tax rules, rates, website, settings) and sensitive records (audit trail, OTPs, raw leads, broadcasts): the
+# awesome bar offers these to admins only. Everyone else sees the day-to-day types they may read.
+ADMIN_ONLY = {
+	"Tax Slab Setting", "Tax Regime", "Withholding Tax Section", "Tax Credit Rule", "Tax Year", "Document Type",
+	"Document Requirement Rule", "Service", "Service Package", "Promo Code", "FAQ", "Tax Update", "Testimonial", "Quick Reply",
+	"Tax Consultancy Settings", "Portal Integration Settings", "Firm Website Settings",
+	"Tax Audit Event", "OTP Request", "Lead Prospect", "WhatsApp Broadcast",
+}
+
+
+def _record_types(q: str) -> list[dict]:
+	"""The app's record types (DocTypes) whose name matches, that the user may read: "tax slab" → Tax Slab Setting.
+	Setup and sensitive types (ADMIN_ONLY) are offered to admins only."""
+	words = q.lower().split()
+	admin = frappe.session.user == "Administrator" or bool(ADMIN_ROLES & set(frappe.get_roles()))
+	hits = []
+	for dt in frappe.get_all("DocType", {"module": MODULE, "istable": 0}, ["name", "issingle"], order_by="name asc"):
+		if (dt.name in ADMIN_ONLY and not admin) or not all(w in dt.name.lower() for w in words) \
+				or not frappe.has_permission(dt.name, "read"):
+			continue
+		page = PORTAL_PAGES.get(dt.name)
+		slug = frappe.scrub(dt.name).replace("_", "-")
+		hits.append({"kind": "Record type", "title": dt.name, "hint": "Open in the portal" if page else ("Settings in Desk" if dt.issingle else "List in Desk"),
+			"href": page or f"/desk/{slug}", "external": not page})
+		if len(hits) >= 6:
+			break
+	return hits
