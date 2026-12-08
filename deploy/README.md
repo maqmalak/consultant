@@ -6,6 +6,7 @@ Server `169.58.20.21`, user `maqmalak`, bench `/home/maqmalak/frappe-bench` (sha
 |---|---|---|
 | `export-data.sh` | development machine | Backs up the `consultant` site with files into `~/vvsdigital-data-<date>` and prints the copy command. |
 | `install-production.sh` | production server (Ubuntu 24.04) | Installs everything, restores the data, and sets up nginx, supervisor, SSL, the firewall and the nightly backup. |
+| `update-production.sh` | production server | Updates the **existing** shared bench: Frappe v16.63 (built-in Flow), the tested app commits, the latest app code; removes Ask ALYF; adds the flow-server. |
 | `set-passwords.sh` | production server | Gives every user one password (asked when run, never stored). Then re-run the installer only with `DEMO_PASSWORDS=keep`. |
 | `backup.sh` | production server (cron) | Nightly backup with files, kept 14 days; copies off the server when `REMOTE` is set. |
 
@@ -46,14 +47,33 @@ After the install, follow the "Next" list the script prints and `GO_LIVE.md`.
 Frappe v16.63 ships Flow (AI agents) inside the framework, plus a built-in MCP server (System Settings → AI Agents).
 Ask VVS used Ask ALYF, then briefly the standalone `frappe_flow` app; both are removed by the installer when found.
 
-**Upgrading a server that is still on Frappe v16.34** (the installer does not move Frappe on a bench other sites use):
-back up every site, `git -C apps/<app> pull --ff-only upstream version-16` for frappe, erpnext (and hrms/payments if
-present), update helpdesk/crm/insights to their latest `main` if installed, `bench setup requirements`, `bench build`,
-then `bench --site <each site> migrate`. Re-run this installer afterwards for the flow-server supervisor program.
+**Upgrading the existing server** (still on Frappe v16.34 with Ask ALYF): use `update-production.sh`.
+
+1. On the development machine, commit and push the app: `git -C apps/pakistan_tax_consultancy push origin main`.
+2. Copy the script to the server: `scp apps/pakistan_tax_consultancy/deploy/update-production.sh maqmalak@169.58.20.21:~/`
+3. On the server, inside `tmux` (it takes 20–40 minutes): `bash ~/update-production.sh`. It shows the plan
+   (sites, apps, commit changes, what gets removed) and changes nothing until you type `UPGRADE`.
+
+What it does, in order: saves every app's commit, `pip freeze` and `common_site_config.json` to
+`~/vvsdigital-update-rollback-<time>`; backs up **every site** on the bench with files; turns on maintenance mode and stops
+web/workers; uninstalls Ask ALYF from each site that has it and detaches the old standalone Flow app (their folders move to
+the rollback folder); checks out frappe, erpnext, hrms, payments, helpdesk, crm, whatsapp and insights at the exact commits
+tested on development (only those already on the bench); pulls `main` of this app; `bench setup requirements`; builds;
+migrates every site (it stops at the first failure); adds the `<bench>-flow-server` supervisor program; restarts supervisor;
+turns maintenance off.
+
+- It restarts **all** supervisor programs, so every site on the bench is briefly down, not only vvsdigital.
+- Other custom apps on the bench (for example sugarcane) are **not** updated: they must work on Frappe v16.63.
+  The plan lists them. Test them on a copy first if you are not sure.
+- Do **not** set `flow_server_url` on production; only the development bench (`bench serve`) needs it.
+- On failure the sites stay in maintenance mode and the script prints the rollback steps.
+- Options: `YES=1` (no question), `BACKUP_FILES=0`, `ENABLE_MCP=1`, `SITE`, `BENCH_NAME`, `APP_BRANCH`, `REF_<app>=<commit>`.
 
 After the upgrade:
 
-1. Desk → **Flow**: connect an AI provider (OpenAI key) and choose a chat model.
+1. Desk → **Flow Provider** `anthropic`: paste the Anthropic API key and tick *Enabled*. The migrate creates the
+   model **Claude Opus 5.5** (`anthropic/claude-opus-5-5`) and points the agents at it. Leave the thinking level empty
+   (setting it makes Claude reject the request).
 2. `bench --site <site> migrate`: creates the **Ask VVS** (read-only) and **Ask VVS Agent** agents, limited to the
    *Ask VVS User* role. Flow itself admits only *Flow User*s; the Team page switch gives both roles.
 3. The `flow-server` daemon must run (supervisor program `<bench>-flow-server`, added by the installer).

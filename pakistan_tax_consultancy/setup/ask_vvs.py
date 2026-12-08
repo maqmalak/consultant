@@ -6,7 +6,8 @@
 - Agent "Ask VVS Agent" adds create / update / run_action, which Flow pauses for the user's approval.
   Delete and execute (sandboxed Python, which can send email) are deliberately not given to either.
 - The extra tools come from the `flow_tools` hook (services/ask_vvs_tools.py), synced by Flow on migrate.
-- Both agents use the first enabled Anthropic (Claude) chat model, else the first enabled chat model; nothing is created until one exists (Desk → Flow → set up a provider).
+- The Anthropic provider (off, no key) and the Claude Opus 5.5 model are created when missing (_claude). Both agents use
+  the first enabled Anthropic (Claude) chat model, else the first enabled chat model; nothing is created until one exists (Desk → Flow → set up a provider).
 """
 
 import frappe
@@ -63,6 +64,7 @@ def apply():
 		return  # Frappe without the built-in Flow
 	_role()
 	_remove_old_flow_rows()
+	_claude()
 	filters = {"enabled": 1}
 	if frappe.get_meta("Flow Model").has_field("embedding"):
 		filters["embedding"] = 0
@@ -73,6 +75,24 @@ def apply():
 		_agent(ASK_AGENT, model, READ_TOOLS, INSTRUCTIONS + ASK_RULE)
 		_agent(ACT_AGENT, model, READ_TOOLS + WRITE_TOOLS, INSTRUCTIONS + ACT_RULE)
 	frappe.db.commit()
+
+
+CLAUDE_MODEL = ("Claude Opus 5.5", "anthropic/claude-opus-5-5", 1_000_000)
+
+
+def _claude():
+	"""The Anthropic provider and the Claude chat model Ask VVS uses, created once on a site that has no Claude model.
+	The provider starts switched off and without a key: an admin pastes an Anthropic Console key in Desk → Flow →
+	Flow Provider "anthropic" and enables it. No thinking level is set: Flow would send a token budget, which Opus 5.5
+	rejects; without one Claude thinks adaptively."""
+	if frappe.db.exists("Flow Model", {"provider": "anthropic"}):
+		return
+	if not frappe.db.exists("Flow Provider", "anthropic"):
+		frappe.get_doc({"doctype": "Flow Provider", "provider": "anthropic", "enabled": 0}).insert(ignore_permissions=True)
+	title, model_id, context = CLAUDE_MODEL
+	if not frappe.db.exists("Flow Model", title):
+		frappe.get_doc({"doctype": "Flow Model", "title": title, "enabled": 1, "provider": "anthropic", "model_id": model_id,
+			"context_window": context}).insert(ignore_permissions=True)
 
 
 def _remove_ask_alyf_leftovers():
