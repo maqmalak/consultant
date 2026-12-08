@@ -55,3 +55,6 @@ jspm_packages/
 .aider*
 
 docs/
+# build artefacts made by bench (never commit)
+/yarn.lock
+pakistan_tax_consultancy/public/node_modules

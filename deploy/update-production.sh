@@ -185,6 +185,16 @@ if [ -n "$(git -C apps/pakistan_tax_consultancy status --porcelain --untracked-f
 	warn "pakistan_tax_consultancy had local changes — stashed"
 fi
 git -C apps/pakistan_tax_consultancy fetch "$APP_REPO" "$APP_BRANCH"
+# untracked files (e.g. a copied script, bench-made symlinks) that the new commit would overwrite → rollback folder
+while IFS= read -r f; do
+	p="apps/pakistan_tax_consultancy/$f"
+	if [ -e "$p" ] || [ -L "$p" ]; then
+		mkdir -p "$ROLLBACK/untracked/$(dirname "$f")"
+		mv "$p" "$ROLLBACK/untracked/$f"
+		warn "moved untracked $f → ${ROLLBACK}/untracked/ (it is in the new commit)"
+	fi
+done < <(comm -23 <(git -C apps/pakistan_tax_consultancy ls-tree -r --name-only FETCH_HEAD | sort) \
+                  <(git -C apps/pakistan_tax_consultancy ls-tree -r --name-only HEAD | sort))
 git -C apps/pakistan_tax_consultancy checkout -q -B "$APP_BRANCH" FETCH_HEAD
 info "pakistan_tax_consultancy → $(git -C apps/pakistan_tax_consultancy log -1 --format='%h %s')"
 
